@@ -1,0 +1,38 @@
+<script>
+let version = 0, count = 0;
+let controller = null;
+
+async function listen() {
+  controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const r = await fetch('wait.php?version=' + version, {
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    if (!r.ok) throw Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (data.version > version) {
+      version = data.version;
+      document.querySelector('#message').textContent = data.message;
+    }
+    document.querySelector('#count').textContent = 'Запросов: ' + (++count);
+    clearTimeout(timer);
+    listen();
+  } catch (e) {
+    clearTimeout(timer);
+    if (e.name === 'AbortError') {
+      document.querySelector('#message').textContent = 'Запрос отменён';
+    } else {
+      document.querySelector('#message').textContent = e.message;
+    }
+    setTimeout(listen, 2000);
+  }
+}
+
+window.addEventListener('beforeunload', () => {
+  if (controller) controller.abort();
+});
+
+listen();
+</script>
